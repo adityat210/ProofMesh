@@ -16,6 +16,28 @@ contract ProofMeshRelayTest {
         assert(keccak256(bytes(relay.PROTOCOL_VERSION())) == keccak256("1"));
     }
 
+    function testEip712DomainUsesProofMeshNameVersionChainAndContract() public {
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
+
+        (
+            bytes1 fields,
+            string memory name,
+            string memory version,
+            uint256 chainId,
+            address verifyingContract,
+            bytes32 salt,
+            uint256[] memory extensions
+        ) = relay.eip712Domain();
+
+        assert(fields == hex"0f");
+        assert(keccak256(bytes(name)) == keccak256("ProofMesh"));
+        assert(keccak256(bytes(version)) == keccak256("1"));
+        assert(chainId == block.chainid);
+        assert(verifyingContract == address(relay));
+        assert(salt == bytes32(0));
+        assert(extensions.length == 0);
+    }
+
     function testConstructorRejectsZeroAuthorizedSigner() public {
         try new ProofMeshRelay(OWNER, address(0)) {
             assert(false);

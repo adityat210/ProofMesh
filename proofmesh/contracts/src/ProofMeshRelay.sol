@@ -2,8 +2,9 @@
 pragma solidity ^0.8.26;
 
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 
-contract ProofMeshRelay is Ownable {
+contract ProofMeshRelay is Ownable, EIP712 {
     string public constant PROTOCOL_NAME = "ProofMesh";
     string public constant PROTOCOL_VERSION = "1";
 
@@ -27,7 +28,10 @@ contract ProofMeshRelay is Ownable {
 
     error InvalidAuthorizedSigner();
 
-    constructor(address initialOwner, address authorizedSigner_) Ownable(initialOwner) {
+    constructor(address initialOwner, address authorizedSigner_)
+        Ownable(initialOwner)
+        EIP712(PROTOCOL_NAME, PROTOCOL_VERSION)
+    {
         if (authorizedSigner_ == address(0)) {
             revert InvalidAuthorizedSigner();
         }
