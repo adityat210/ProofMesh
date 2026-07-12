@@ -33,6 +33,9 @@ contract ProofMeshRelay is Ownable, EIP712 {
     event InferenceRequested(
         bytes32 indexed requestId, address indexed requester, bytes32 inputCommitment, uint256 nonce
     );
+    event InferenceVerified(
+        bytes32 indexed requestId, bytes32 outputCommitment, bytes32 modelCommitment, address signer
+    );
 
     error InvalidAuthorizedSigner();
     error UnauthorizedSigner(address recoveredSigner, address authorizedSigner);
