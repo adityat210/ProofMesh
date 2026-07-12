@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.26;
+
+import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+
+contract ProofMeshRelay is Ownable {
+    string public constant PROTOCOL_NAME = "ProofMesh";
+    string public constant PROTOCOL_VERSION = "1";
+
+    address public immutable authorizedSigner;
+
+    error InvalidAuthorizedSigner();
+
+    constructor(address initialOwner, address authorizedSigner_) Ownable(initialOwner) {
+        if (authorizedSigner_ == address(0)) {
+            revert InvalidAuthorizedSigner();
+        }
+
+        authorizedSigner = authorizedSigner_;
+    }
+}
