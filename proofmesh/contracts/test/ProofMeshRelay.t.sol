@@ -6,6 +6,8 @@ import {ProofMeshRelay} from "../src/ProofMeshRelay.sol";
 contract ProofMeshRelayTest {
     address private constant OWNER = address(0xA11CE);
     address private constant ORACLE = address(0xB0B);
+    bytes32 private constant EIP712_DOMAIN_TYPEHASH =
+        keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
 
     function testConstructorStoresOwnerSignerAndProtocolMetadata() public {
         ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
@@ -91,5 +93,40 @@ contract ProofMeshRelayTest {
         assert(response.modelCommitment == keccak256("model"));
         assert(response.nonce == 7);
         assert(response.deadline == 200);
+    }
+
+    function testInferenceResponseDigestMatchesManualEip712Encoding() public {
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
+        ProofMeshRelay.InferenceResponse memory response = ProofMeshRelay.InferenceResponse({
+            requestId: bytes32(uint256(1)),
+            outputCommitment: keccak256("output"),
+            modelCommitment: keccak256("model"),
+            nonce: 7,
+            deadline: 200
+        });
+
+        bytes32 expectedStructHash = keccak256(
+            abi.encode(
+                relay.INFERENCE_RESPONSE_TYPEHASH(),
+                response.requestId,
+                response.outputCommitment,
+                response.modelCommitment,
+                response.nonce,
+                response.deadline
+            )
+        );
+        bytes32 expectedDomainSeparator = keccak256(
+            abi.encode(
+                EIP712_DOMAIN_TYPEHASH,
+                keccak256(bytes("ProofMesh")),
+                keccak256(bytes("1")),
+                block.chainid,
+                address(relay)
+            )
+        );
+        bytes32 expectedDigest = keccak256(abi.encodePacked("\x19\x01", expectedDomainSeparator, expectedStructHash));
+
+        assert(relay.hashInferenceResponse(response) == expectedStructHash);
+        assert(relay.responseDigest(response) == expectedDigest);
     }
 }

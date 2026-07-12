@@ -41,4 +41,21 @@ contract ProofMeshRelay is Ownable, EIP712 {
 
         authorizedSigner = authorizedSigner_;
     }
+
+    function hashInferenceResponse(InferenceResponse memory response) public pure returns (bytes32) {
+        return keccak256(
+            abi.encode(
+                INFERENCE_RESPONSE_TYPEHASH,
+                response.requestId,
+                response.outputCommitment,
+                response.modelCommitment,
+                response.nonce,
+                response.deadline
+            )
+        );
+    }
+
+    function responseDigest(InferenceResponse memory response) public view returns (bytes32) {
+        return _hashTypedDataV4(hashInferenceResponse(response));
+    }
 }
