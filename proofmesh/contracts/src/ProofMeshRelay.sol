@@ -2,6 +2,7 @@
 pragma solidity ^0.8.26;
 
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 
 contract ProofMeshRelay is Ownable, EIP712 {
@@ -57,5 +58,13 @@ contract ProofMeshRelay is Ownable, EIP712 {
 
     function responseDigest(InferenceResponse memory response) public view returns (bytes32) {
         return _hashTypedDataV4(hashInferenceResponse(response));
+    }
+
+    function recoverResponseSigner(InferenceResponse memory response, bytes memory signature)
+        public
+        view
+        returns (address)
+    {
+        return ECDSA.recover(responseDigest(response), signature);
     }
 }

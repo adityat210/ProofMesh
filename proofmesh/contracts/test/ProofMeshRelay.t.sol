@@ -3,9 +3,17 @@ pragma solidity ^0.8.26;
 
 import {ProofMeshRelay} from "../src/ProofMeshRelay.sol";
 
+interface Vm {
+    function addr(uint256 privateKey) external returns (address);
+    function sign(uint256 privateKey, bytes32 digest) external returns (uint8 v, bytes32 r, bytes32 s);
+}
+
 contract ProofMeshRelayTest {
+    Vm private constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
+
     address private constant OWNER = address(0xA11CE);
     address private constant ORACLE = address(0xB0B);
+    uint256 private constant SIGNER_PRIVATE_KEY = 0xA11CE;
     bytes32 private constant EIP712_DOMAIN_TYPEHASH =
         keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
 
@@ -128,5 +136,22 @@ contract ProofMeshRelayTest {
 
         assert(relay.hashInferenceResponse(response) == expectedStructHash);
         assert(relay.responseDigest(response) == expectedDigest);
+    }
+
+    function testRecoverResponseSignerFromEip712Signature() public {
+        address signer = vm.addr(SIGNER_PRIVATE_KEY);
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
+        ProofMeshRelay.InferenceResponse memory response = ProofMeshRelay.InferenceResponse({
+            requestId: bytes32(uint256(1)),
+            outputCommitment: keccak256("output"),
+            modelCommitment: keccak256("model"),
+            nonce: 7,
+            deadline: 200
+        });
+
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(SIGNER_PRIVATE_KEY, relay.responseDigest(response));
+        bytes memory signature = bytes.concat(r, s, bytes1(v));
+
+        assert(relay.recoverResponseSigner(response, signature) == signer);
     }
 }
