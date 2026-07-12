@@ -14,6 +14,7 @@ contract ProofMeshRelayTest {
     address private constant OWNER = address(0xA11CE);
     address private constant ORACLE = address(0xB0B);
     uint256 private constant SIGNER_PRIVATE_KEY = 0xA11CE;
+    uint256 private constant UNAUTHORIZED_PRIVATE_KEY = 0xB0B;
     bytes32 private constant EIP712_DOMAIN_TYPEHASH =
         keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
 
@@ -153,5 +154,60 @@ contract ProofMeshRelayTest {
         bytes memory signature = bytes.concat(r, s, bytes1(v));
 
         assert(relay.recoverResponseSigner(response, signature) == signer);
+    }
+
+    function testValidateResponseSignatureAcceptsAuthorizedSigner() public {
+        address signer = vm.addr(SIGNER_PRIVATE_KEY);
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, signer);
+        ProofMeshRelay.InferenceResponse memory response = ProofMeshRelay.InferenceResponse({
+            requestId: bytes32(uint256(1)),
+            outputCommitment: keccak256("output"),
+            modelCommitment: keccak256("model"),
+            nonce: 7,
+            deadline: 200
+        });
+
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(SIGNER_PRIVATE_KEY, relay.responseDigest(response));
+        bytes memory signature = bytes.concat(r, s, bytes1(v));
+
+        assert(relay.validateResponseSignature(response, signature) == signer);
+    }
+
+    function testValidateResponseSignatureRejectsUnauthorizedSigner() public {
+        address signer = vm.addr(SIGNER_PRIVATE_KEY);
+        address unauthorizedSigner = vm.addr(UNAUTHORIZED_PRIVATE_KEY);
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, signer);
+        ProofMeshRelay.InferenceResponse memory response = ProofMeshRelay.InferenceResponse({
+            requestId: bytes32(uint256(1)),
+            outputCommitment: keccak256("output"),
+            modelCommitment: keccak256("model"),
+            nonce: 7,
+            deadline: 200
+        });
+
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(UNAUTHORIZED_PRIVATE_KEY, relay.responseDigest(response));
+        bytes memory signature = bytes.concat(r, s, bytes1(v));
+
+        try relay.validateResponseSignature(response, signature) {
+            assert(false);
+        } catch (bytes memory reason) {
+            bytes4 selector;
+            assembly {
+                selector := mload(add(reason, 0x20))
+            }
+
+            assert(selector == ProofMeshRelay.UnauthorizedSigner.selector);
+            (address recoveredSigner, address expectedSigner) =
+                abi.decode(sliceErrorArguments(reason), (address, address));
+            assert(recoveredSigner == unauthorizedSigner);
+            assert(expectedSigner == signer);
+        }
+    }
+
+    function sliceErrorArguments(bytes memory reason) private pure returns (bytes memory arguments) {
+        arguments = new bytes(reason.length - 4);
+        for (uint256 i = 4; i < reason.length; i++) {
+            arguments[i - 4] = reason[i];
+        }
     }
 }

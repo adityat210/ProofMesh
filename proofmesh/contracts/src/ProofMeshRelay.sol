@@ -31,6 +31,7 @@ contract ProofMeshRelay is Ownable, EIP712 {
     address public immutable authorizedSigner;
 
     error InvalidAuthorizedSigner();
+    error UnauthorizedSigner(address recoveredSigner, address authorizedSigner);
 
     constructor(address initialOwner, address authorizedSigner_)
         Ownable(initialOwner)
@@ -66,5 +67,18 @@ contract ProofMeshRelay is Ownable, EIP712 {
         returns (address)
     {
         return ECDSA.recover(responseDigest(response), signature);
+    }
+
+    function validateResponseSignature(InferenceResponse memory response, bytes memory signature)
+        public
+        view
+        returns (address)
+    {
+        address recoveredSigner = recoverResponseSigner(response, signature);
+        if (recoveredSigner != authorizedSigner) {
+            revert UnauthorizedSigner(recoveredSigner, authorizedSigner);
+        }
+
+        return recoveredSigner;
     }
 }
