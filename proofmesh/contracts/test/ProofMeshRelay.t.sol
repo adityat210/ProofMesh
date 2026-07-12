@@ -88,6 +88,12 @@ contract ProofMeshRelayTest {
         assert(request.deadline == 100);
     }
 
+    function testRegisteredRequestsDefaultToFalse() public {
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
+
+        assert(!relay.registeredRequests(bytes32(uint256(1))));
+    }
+
     function testInferenceResponseStructCarriesResponseMetadata() public pure {
         ProofMeshRelay.InferenceResponse memory response = ProofMeshRelay.InferenceResponse({
             requestId: bytes32(uint256(1)),
