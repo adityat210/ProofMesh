@@ -38,6 +38,16 @@ contract ProofMeshRelayTest {
         assert(extensions.length == 0);
     }
 
+    function testInferenceResponseTypeHashIsCanonical() public {
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
+
+        bytes32 expected = keccak256(
+            "InferenceResponse(bytes32 requestId,bytes32 outputCommitment,bytes32 modelCommitment,uint256 nonce,uint256 deadline)"
+        );
+
+        assert(relay.INFERENCE_RESPONSE_TYPEHASH() == expected);
+    }
+
     function testConstructorRejectsZeroAuthorizedSigner() public {
         try new ProofMeshRelay(OWNER, address(0)) {
             assert(false);

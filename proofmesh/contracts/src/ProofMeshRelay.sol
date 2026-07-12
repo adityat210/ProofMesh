@@ -7,6 +7,9 @@ import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 contract ProofMeshRelay is Ownable, EIP712 {
     string public constant PROTOCOL_NAME = "ProofMesh";
     string public constant PROTOCOL_VERSION = "1";
+    bytes32 public constant INFERENCE_RESPONSE_TYPEHASH = keccak256(
+        "InferenceResponse(bytes32 requestId,bytes32 outputCommitment,bytes32 modelCommitment,uint256 nonce,uint256 deadline)"
+    );
 
     struct InferenceRequest {
         bytes32 requestId;
