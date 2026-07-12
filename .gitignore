@@ -9,6 +9,7 @@ node_modules/
 .venv/
 venv/
 env/
+work/
 
 # Build artifacts
 dist/
@@ -34,4 +35,3 @@ broadcast/
 # OS/editor files
 .DS_Store
 *.swp
-
