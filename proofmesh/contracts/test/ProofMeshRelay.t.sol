@@ -44,4 +44,20 @@ contract ProofMeshRelayTest {
         assert(request.nonce == 7);
         assert(request.deadline == 100);
     }
+
+    function testInferenceResponseStructCarriesResponseMetadata() public pure {
+        ProofMeshRelay.InferenceResponse memory response = ProofMeshRelay.InferenceResponse({
+            requestId: bytes32(uint256(1)),
+            outputCommitment: keccak256("output"),
+            modelCommitment: keccak256("model"),
+            nonce: 7,
+            deadline: 200
+        });
+
+        assert(response.requestId == bytes32(uint256(1)));
+        assert(response.outputCommitment == keccak256("output"));
+        assert(response.modelCommitment == keccak256("model"));
+        assert(response.nonce == 7);
+        assert(response.deadline == 200);
+    }
 }

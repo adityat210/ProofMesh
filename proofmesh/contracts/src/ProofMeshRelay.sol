@@ -15,6 +15,14 @@ contract ProofMeshRelay is Ownable {
         uint256 deadline;
     }
 
+    struct InferenceResponse {
+        bytes32 requestId;
+        bytes32 outputCommitment;
+        bytes32 modelCommitment;
+        uint256 nonce;
+        uint256 deadline;
+    }
+
     address public immutable authorizedSigner;
 
     error InvalidAuthorizedSigner();
