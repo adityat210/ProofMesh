@@ -28,4 +28,20 @@ contract ProofMeshRelayTest {
             assert(selector == ProofMeshRelay.InvalidAuthorizedSigner.selector);
         }
     }
+
+    function testInferenceRequestStructCarriesRequestMetadata() public pure {
+        ProofMeshRelay.InferenceRequest memory request = ProofMeshRelay.InferenceRequest({
+            requestId: bytes32(uint256(1)),
+            requester: OWNER,
+            inputCommitment: keccak256("input"),
+            nonce: 7,
+            deadline: 100
+        });
+
+        assert(request.requestId == bytes32(uint256(1)));
+        assert(request.requester == OWNER);
+        assert(request.inputCommitment == keccak256("input"));
+        assert(request.nonce == 7);
+        assert(request.deadline == 100);
+    }
 }

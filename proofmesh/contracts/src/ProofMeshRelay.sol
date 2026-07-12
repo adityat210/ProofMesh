@@ -7,6 +7,14 @@ contract ProofMeshRelay is Ownable {
     string public constant PROTOCOL_NAME = "ProofMesh";
     string public constant PROTOCOL_VERSION = "1";
 
+    struct InferenceRequest {
+        bytes32 requestId;
+        address requester;
+        bytes32 inputCommitment;
+        uint256 nonce;
+        uint256 deadline;
+    }
+
     address public immutable authorizedSigner;
 
     error InvalidAuthorizedSigner();
