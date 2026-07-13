@@ -41,6 +41,10 @@ contract ProofMeshRelay is Ownable, EIP712 {
     );
 
     error InvalidAuthorizedSigner();
+    error DuplicateRequest(bytes32 requestId);
+    error ExpiredRequestDeadline(uint256 deadline, uint256 currentTimestamp);
+    error InvalidInputCommitment();
+    error InvalidRequestNonce(address requester, uint256 expectedNonce, uint256 actualNonce);
     error UnauthorizedSigner(address recoveredSigner, address authorizedSigner);
 
     constructor(address initialOwner, address authorizedSigner_)
@@ -73,6 +77,33 @@ contract ProofMeshRelay is Ownable, EIP712 {
         returns (bytes32)
     {
         return keccak256(abi.encode(requester, inputCommitment, nonce, block.chainid, address(this)));
+    }
+
+    function submitInferenceRequest(bytes32 inputCommitment, uint256 nonce, uint256 deadline)
+        external
+        returns (bytes32 requestId)
+    {
+        if (inputCommitment == bytes32(0)) {
+            revert InvalidInputCommitment();
+        }
+        if (deadline < block.timestamp) {
+            revert ExpiredRequestDeadline(deadline, block.timestamp);
+        }
+
+        uint256 expectedNonce = nextNonce[msg.sender];
+        if (nonce != expectedNonce) {
+            revert InvalidRequestNonce(msg.sender, expectedNonce, nonce);
+        }
+
+        requestId = generateRequestId(msg.sender, inputCommitment, nonce);
+        if (registeredRequests[requestId]) {
+            revert DuplicateRequest(requestId);
+        }
+
+        registeredRequests[requestId] = true;
+        nextNonce[msg.sender] = expectedNonce + 1;
+
+        emit InferenceRequested(requestId, msg.sender, inputCommitment, nonce);
     }
 
     function responseDigest(InferenceResponse memory response) public view returns (bytes32) {

@@ -5,7 +5,12 @@ import {ProofMeshRelay} from "../src/ProofMeshRelay.sol";
 
 interface Vm {
     function addr(uint256 privateKey) external returns (address);
+    function expectEmit(bool checkTopic1, bool checkTopic2, bool checkTopic3, bool checkData) external;
+    function expectRevert(bytes4 revertData) external;
+    function expectRevert(bytes calldata revertData) external;
+    function prank(address msgSender) external;
     function sign(uint256 privateKey, bytes32 digest) external returns (uint8 v, bytes32 r, bytes32 s);
+    function warp(uint256 newTimestamp) external;
 }
 
 contract ProofMeshRelayTest {
@@ -17,6 +22,10 @@ contract ProofMeshRelayTest {
     uint256 private constant UNAUTHORIZED_PRIVATE_KEY = 0xB0B;
     bytes32 private constant EIP712_DOMAIN_TYPEHASH =
         keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
+
+    event InferenceRequested(
+        bytes32 indexed requestId, address indexed requester, bytes32 inputCommitment, uint256 nonce
+    );
 
     function testConstructorStoresOwnerSignerAndProtocolMetadata() public {
         ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
@@ -127,6 +136,54 @@ contract ProofMeshRelayTest {
         assert(relay.generateRequestId(OWNER, keccak256("other-input"), 7) != baseRequestId);
         assert(relay.generateRequestId(OWNER, inputCommitment, 8) != baseRequestId);
         assert(otherRelay.generateRequestId(OWNER, inputCommitment, 7) != baseRequestId);
+    }
+
+    function testSubmitInferenceRequestRegistersRequestIncrementsNonceAndEmits() public {
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
+        bytes32 inputCommitment = keccak256("input");
+        uint256 nonce = 0;
+        uint256 deadline = block.timestamp + 1;
+        bytes32 expectedRequestId = relay.generateRequestId(OWNER, inputCommitment, nonce);
+
+        vm.expectEmit(true, true, false, true);
+        emit InferenceRequested(expectedRequestId, OWNER, inputCommitment, nonce);
+
+        vm.prank(OWNER);
+        bytes32 requestId = relay.submitInferenceRequest(inputCommitment, nonce, deadline);
+
+        assert(requestId == expectedRequestId);
+        assert(relay.registeredRequests(requestId));
+        assert(relay.nextNonce(OWNER) == 1);
+    }
+
+    function testSubmitInferenceRequestRejectsInvalidNonce() public {
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
+        bytes32 inputCommitment = keccak256("input");
+
+        vm.expectRevert(abi.encodeWithSelector(ProofMeshRelay.InvalidRequestNonce.selector, OWNER, 0, 1));
+        vm.prank(OWNER);
+        relay.submitInferenceRequest(inputCommitment, 1, block.timestamp + 1);
+    }
+
+    function testSubmitInferenceRequestRejectsExpiredDeadline() public {
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
+        uint256 currentTimestamp = 100;
+        uint256 expiredDeadline = currentTimestamp - 1;
+        vm.warp(currentTimestamp);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(ProofMeshRelay.ExpiredRequestDeadline.selector, expiredDeadline, currentTimestamp)
+        );
+        vm.prank(OWNER);
+        relay.submitInferenceRequest(keccak256("input"), 0, expiredDeadline);
+    }
+
+    function testSubmitInferenceRequestRejectsZeroInputCommitment() public {
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
+
+        vm.expectRevert(ProofMeshRelay.InvalidInputCommitment.selector);
+        vm.prank(OWNER);
+        relay.submitInferenceRequest(bytes32(0), 0, block.timestamp + 1);
     }
 
     function testInferenceResponseStructCarriesResponseMetadata() public pure {
