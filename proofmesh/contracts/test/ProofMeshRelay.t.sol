@@ -26,6 +26,9 @@ contract ProofMeshRelayTest {
     event InferenceRequested(
         bytes32 indexed requestId, address indexed requester, bytes32 inputCommitment, uint256 nonce
     );
+    event InferenceVerified(
+        bytes32 indexed requestId, bytes32 outputCommitment, bytes32 modelCommitment, address signer
+    );
 
     function testConstructorStoresOwnerSignerAndProtocolMetadata() public {
         ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
@@ -285,6 +288,76 @@ contract ProofMeshRelayTest {
         assert(relay.validateResponseSignature(response, signature) == signer);
     }
 
+    function testVerifyInferenceResponseAcceptsValidSignedResponse() public {
+        address signer = vm.addr(SIGNER_PRIVATE_KEY);
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, signer);
+        bytes32 requestId = submitDefaultRequest(relay);
+        ProofMeshRelay.InferenceResponse memory response = defaultResponse(requestId, block.timestamp + 1);
+        bytes memory signature = signResponse(relay, response, SIGNER_PRIVATE_KEY);
+
+        vm.expectEmit(true, false, false, true);
+        emit InferenceVerified(requestId, response.outputCommitment, response.modelCommitment, signer);
+
+        address recoveredSigner = relay.verifyInferenceResponse(requestId, response, signature);
+
+        assert(recoveredSigner == signer);
+        assert(relay.processedResponses(requestId));
+    }
+
+    function testVerifyInferenceResponseRejectsUnknownRequest() public {
+        address signer = vm.addr(SIGNER_PRIVATE_KEY);
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, signer);
+        bytes32 requestId = bytes32(uint256(1));
+        ProofMeshRelay.InferenceResponse memory response = defaultResponse(requestId, block.timestamp + 1);
+        bytes memory signature = signResponse(relay, response, SIGNER_PRIVATE_KEY);
+
+        vm.expectRevert(abi.encodeWithSelector(ProofMeshRelay.UnknownRequest.selector, requestId));
+        relay.verifyInferenceResponse(requestId, response, signature);
+    }
+
+    function testVerifyInferenceResponseRejectsProcessedResponse() public {
+        address signer = vm.addr(SIGNER_PRIVATE_KEY);
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, signer);
+        bytes32 requestId = submitDefaultRequest(relay);
+        ProofMeshRelay.InferenceResponse memory response = defaultResponse(requestId, block.timestamp + 1);
+        bytes memory signature = signResponse(relay, response, SIGNER_PRIVATE_KEY);
+
+        relay.verifyInferenceResponse(requestId, response, signature);
+
+        vm.expectRevert(abi.encodeWithSelector(ProofMeshRelay.ProcessedResponse.selector, requestId));
+        relay.verifyInferenceResponse(requestId, response, signature);
+    }
+
+    function testVerifyInferenceResponseRejectsExpiredResponse() public {
+        address signer = vm.addr(SIGNER_PRIVATE_KEY);
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, signer);
+        bytes32 requestId = submitDefaultRequest(relay);
+        uint256 currentTimestamp = 200;
+        uint256 expiredDeadline = currentTimestamp - 1;
+        vm.warp(currentTimestamp);
+        ProofMeshRelay.InferenceResponse memory response = defaultResponse(requestId, expiredDeadline);
+        bytes memory signature = signResponse(relay, response, SIGNER_PRIVATE_KEY);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(ProofMeshRelay.ExpiredResponseDeadline.selector, expiredDeadline, currentTimestamp)
+        );
+        relay.verifyInferenceResponse(requestId, response, signature);
+    }
+
+    function testVerifyInferenceResponseRejectsMismatchedRequestId() public {
+        address signer = vm.addr(SIGNER_PRIVATE_KEY);
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, signer);
+        bytes32 requestId = submitDefaultRequest(relay);
+        bytes32 mismatchedRequestId = bytes32(uint256(2));
+        ProofMeshRelay.InferenceResponse memory response = defaultResponse(mismatchedRequestId, block.timestamp + 1);
+        bytes memory signature = signResponse(relay, response, SIGNER_PRIVATE_KEY);
+
+        vm.expectRevert(
+            abi.encodeWithSelector(ProofMeshRelay.ResponseRequestIdMismatch.selector, requestId, mismatchedRequestId)
+        );
+        relay.verifyInferenceResponse(requestId, response, signature);
+    }
+
     function testValidateResponseSignatureRejectsUnauthorizedSigner() public {
         address signer = vm.addr(SIGNER_PRIVATE_KEY);
         address unauthorizedSigner = vm.addr(UNAUTHORIZED_PRIVATE_KEY);
@@ -321,5 +394,32 @@ contract ProofMeshRelayTest {
         for (uint256 i = 4; i < reason.length; i++) {
             arguments[i - 4] = reason[i];
         }
+    }
+
+    function submitDefaultRequest(ProofMeshRelay relay) private returns (bytes32 requestId) {
+        vm.prank(OWNER);
+        requestId = relay.submitInferenceRequest(keccak256("input"), 0, block.timestamp + 1);
+    }
+
+    function defaultResponse(bytes32 requestId, uint256 deadline)
+        private
+        pure
+        returns (ProofMeshRelay.InferenceResponse memory)
+    {
+        return ProofMeshRelay.InferenceResponse({
+            requestId: requestId,
+            outputCommitment: keccak256("output"),
+            modelCommitment: keccak256("model"),
+            nonce: 0,
+            deadline: deadline
+        });
+    }
+
+    function signResponse(ProofMeshRelay relay, ProofMeshRelay.InferenceResponse memory response, uint256 privateKey)
+        private
+        returns (bytes memory)
+    {
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(privateKey, relay.responseDigest(response));
+        return bytes.concat(r, s, bytes1(v));
     }
 }

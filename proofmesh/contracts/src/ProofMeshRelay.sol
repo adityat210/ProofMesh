@@ -43,9 +43,13 @@ contract ProofMeshRelay is Ownable, EIP712 {
     error InvalidAuthorizedSigner();
     error DuplicateRequest(bytes32 requestId);
     error ExpiredRequestDeadline(uint256 deadline, uint256 currentTimestamp);
+    error ExpiredResponseDeadline(uint256 deadline, uint256 currentTimestamp);
     error InvalidInputCommitment();
     error InvalidRequestNonce(address requester, uint256 expectedNonce, uint256 actualNonce);
+    error ProcessedResponse(bytes32 requestId);
+    error ResponseRequestIdMismatch(bytes32 expectedRequestId, bytes32 actualRequestId);
     error UnauthorizedSigner(address recoveredSigner, address authorizedSigner);
+    error UnknownRequest(bytes32 requestId);
 
     constructor(address initialOwner, address authorizedSigner_)
         Ownable(initialOwner)
@@ -108,6 +112,29 @@ contract ProofMeshRelay is Ownable, EIP712 {
 
     function responseDigest(InferenceResponse memory response) public view returns (bytes32) {
         return _hashTypedDataV4(hashInferenceResponse(response));
+    }
+
+    function verifyInferenceResponse(bytes32 requestId, InferenceResponse memory response, bytes memory signature)
+        public
+        returns (address signer)
+    {
+        if (response.requestId != requestId) {
+            revert ResponseRequestIdMismatch(requestId, response.requestId);
+        }
+        if (!registeredRequests[requestId]) {
+            revert UnknownRequest(requestId);
+        }
+        if (processedResponses[requestId]) {
+            revert ProcessedResponse(requestId);
+        }
+        if (response.deadline < block.timestamp) {
+            revert ExpiredResponseDeadline(response.deadline, block.timestamp);
+        }
+
+        signer = validateResponseSignature(response, signature);
+        processedResponses[requestId] = true;
+
+        emit InferenceVerified(requestId, response.outputCommitment, response.modelCommitment, signer);
     }
 
     function recoverResponseSigner(InferenceResponse memory response, bytes memory signature)
