@@ -316,6 +316,18 @@ contract ProofMeshRelayTest {
         assert(relay.verifiedOutputCommitments(requestId) == response.outputCommitment);
     }
 
+    function testVerifyInferenceResponseStoresModelCommitment() public {
+        address signer = vm.addr(SIGNER_PRIVATE_KEY);
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, signer);
+        bytes32 requestId = submitDefaultRequest(relay);
+        ProofMeshRelay.InferenceResponse memory response = defaultResponse(requestId, block.timestamp + 1);
+        bytes memory signature = signResponse(relay, response, SIGNER_PRIVATE_KEY);
+
+        relay.verifyInferenceResponse(requestId, response, signature);
+
+        assert(relay.verifiedModelCommitments(requestId) == response.modelCommitment);
+    }
+
     function testVerifyInferenceResponseRejectsUnknownRequest() public {
         address signer = vm.addr(SIGNER_PRIVATE_KEY);
         ProofMeshRelay relay = new ProofMeshRelay(OWNER, signer);

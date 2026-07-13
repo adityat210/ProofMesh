@@ -32,6 +32,7 @@ contract ProofMeshRelay is Ownable, EIP712 {
     mapping(bytes32 requestId => bool registered) public registeredRequests;
     mapping(bytes32 requestId => bool processed) public processedResponses;
     mapping(bytes32 requestId => bytes32 outputCommitment) public verifiedOutputCommitments;
+    mapping(bytes32 requestId => bytes32 modelCommitment) public verifiedModelCommitments;
     mapping(address requester => uint256 nonce) public nextNonce;
 
     event InferenceRequested(
@@ -135,6 +136,7 @@ contract ProofMeshRelay is Ownable, EIP712 {
         signer = validateResponseSignature(response, signature);
         processedResponses[requestId] = true;
         verifiedOutputCommitments[requestId] = response.outputCommitment;
+        verifiedModelCommitments[requestId] = response.modelCommitment;
 
         emit InferenceVerified(requestId, response.outputCommitment, response.modelCommitment, signer);
     }
