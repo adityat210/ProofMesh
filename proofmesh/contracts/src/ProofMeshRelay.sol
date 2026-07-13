@@ -2,10 +2,11 @@
 pragma solidity ^0.8.26;
 
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 
-contract ProofMeshRelay is Ownable, EIP712 {
+contract ProofMeshRelay is Ownable, Pausable, EIP712 {
     string public constant PROTOCOL_NAME = "ProofMesh";
     string public constant PROTOCOL_VERSION = "1";
     bytes32 public constant INFERENCE_RESPONSE_TYPEHASH = keccak256(
@@ -76,6 +77,14 @@ contract ProofMeshRelay is Ownable, EIP712 {
         emit AuthorizedSignerUpdated(previousSigner, newAuthorizedSigner);
     }
 
+    function pause() external onlyOwner {
+        _pause();
+    }
+
+    function unpause() external onlyOwner {
+        _unpause();
+    }
+
     function hashInferenceResponse(InferenceResponse memory response) public pure returns (bytes32) {
         return keccak256(
             abi.encode(
@@ -99,6 +108,7 @@ contract ProofMeshRelay is Ownable, EIP712 {
 
     function submitInferenceRequest(bytes32 inputCommitment, uint256 nonce, uint256 deadline)
         external
+        whenNotPaused
         returns (bytes32 requestId)
     {
         if (inputCommitment == bytes32(0)) {
@@ -130,6 +140,7 @@ contract ProofMeshRelay is Ownable, EIP712 {
 
     function verifyInferenceResponse(bytes32 requestId, InferenceResponse memory response, bytes memory signature)
         public
+        whenNotPaused
         returns (address signer)
     {
         if (response.requestId != requestId) {

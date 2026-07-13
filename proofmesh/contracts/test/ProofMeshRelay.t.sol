@@ -129,6 +129,77 @@ contract ProofMeshRelayTest {
         assert(relay.verifyInferenceResponse(requestId, response, signature) == newSigner);
     }
 
+    function testOwnerCanPauseAndUnpause() public {
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
+
+        vm.prank(OWNER);
+        relay.pause();
+        assert(relay.paused());
+
+        vm.prank(OWNER);
+        relay.unpause();
+        assert(!relay.paused());
+    }
+
+    function testOnlyOwnerCanPauseAndUnpause() public {
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
+        bytes memory revertData = abi.encodeWithSignature("OwnableUnauthorizedAccount(address)", address(0xBAD));
+
+        vm.expectRevert(revertData);
+        vm.prank(address(0xBAD));
+        relay.pause();
+
+        vm.prank(OWNER);
+        relay.pause();
+
+        vm.expectRevert(revertData);
+        vm.prank(address(0xBAD));
+        relay.unpause();
+    }
+
+    function testPauseBlocksInferenceRequestSubmission() public {
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
+
+        vm.prank(OWNER);
+        relay.pause();
+
+        vm.expectRevert(abi.encodeWithSignature("EnforcedPause()"));
+        vm.prank(OWNER);
+        relay.submitInferenceRequest(keccak256("input"), 0, block.timestamp + 1);
+    }
+
+    function testPauseBlocksResponseVerification() public {
+        address signer = vm.addr(SIGNER_PRIVATE_KEY);
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, signer);
+        bytes32 requestId = submitDefaultRequest(relay);
+        ProofMeshRelay.InferenceResponse memory response = defaultResponse(requestId, block.timestamp + 1);
+        bytes memory signature = signResponse(relay, response, SIGNER_PRIVATE_KEY);
+
+        vm.prank(OWNER);
+        relay.pause();
+
+        vm.expectRevert(abi.encodeWithSignature("EnforcedPause()"));
+        relay.verifyInferenceResponse(requestId, response, signature);
+    }
+
+    function testUnpauseRestoresRequestAndResponseFlows() public {
+        address signer = vm.addr(SIGNER_PRIVATE_KEY);
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, signer);
+
+        vm.prank(OWNER);
+        relay.pause();
+        vm.prank(OWNER);
+        relay.unpause();
+
+        bytes32 requestId = submitDefaultRequest(relay);
+        ProofMeshRelay.InferenceResponse memory response = defaultResponse(requestId, block.timestamp + 1);
+        bytes memory signature = signResponse(relay, response, SIGNER_PRIVATE_KEY);
+
+        relay.verifyInferenceResponse(requestId, response, signature);
+
+        assert(relay.processedResponses(requestId));
+    }
+
     function testInferenceRequestStructCarriesRequestMetadata() public pure {
         ProofMeshRelay.InferenceRequest memory request = ProofMeshRelay.InferenceRequest({
             requestId: bytes32(uint256(1)),
