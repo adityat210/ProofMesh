@@ -165,6 +165,20 @@ contract ProofMeshRelayTest {
         relay.submitInferenceRequest(inputCommitment, 1, block.timestamp + 1);
     }
 
+    function testSubmitInferenceRequestRejectsDuplicateRequestId() public {
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
+        bytes32 inputCommitment = keccak256("input");
+        uint256 deadline = block.timestamp + 1;
+        bytes32 requestId = relay.generateRequestId(OWNER, inputCommitment, 0);
+
+        vm.prank(OWNER);
+        relay.submitInferenceRequest(inputCommitment, 0, deadline);
+
+        vm.expectRevert(abi.encodeWithSelector(ProofMeshRelay.DuplicateRequest.selector, requestId));
+        vm.prank(OWNER);
+        relay.submitInferenceRequest(inputCommitment, 0, deadline);
+    }
+
     function testSubmitInferenceRequestRejectsExpiredDeadline() public {
         ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
         uint256 currentTimestamp = 100;

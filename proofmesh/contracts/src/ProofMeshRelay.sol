@@ -90,14 +90,14 @@ contract ProofMeshRelay is Ownable, EIP712 {
             revert ExpiredRequestDeadline(deadline, block.timestamp);
         }
 
-        uint256 expectedNonce = nextNonce[msg.sender];
-        if (nonce != expectedNonce) {
-            revert InvalidRequestNonce(msg.sender, expectedNonce, nonce);
-        }
-
         requestId = generateRequestId(msg.sender, inputCommitment, nonce);
         if (registeredRequests[requestId]) {
             revert DuplicateRequest(requestId);
+        }
+
+        uint256 expectedNonce = nextNonce[msg.sender];
+        if (nonce != expectedNonce) {
+            revert InvalidRequestNonce(msg.sender, expectedNonce, nonce);
         }
 
         registeredRequests[requestId] = true;
