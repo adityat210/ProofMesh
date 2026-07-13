@@ -29,6 +29,7 @@ contract ProofMeshRelayTest {
     event InferenceVerified(
         bytes32 indexed requestId, bytes32 outputCommitment, bytes32 modelCommitment, address signer
     );
+    event AuthorizedSignerUpdated(address indexed previousSigner, address indexed newSigner);
 
     function testConstructorStoresOwnerSignerAndProtocolMetadata() public {
         ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
@@ -82,6 +83,50 @@ contract ProofMeshRelayTest {
 
             assert(selector == ProofMeshRelay.InvalidAuthorizedSigner.selector);
         }
+    }
+
+    function testOwnerCanRotateAuthorizedSigner() public {
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
+        address newSigner = vm.addr(SIGNER_PRIVATE_KEY);
+
+        vm.expectEmit(true, true, false, false);
+        emit AuthorizedSignerUpdated(ORACLE, newSigner);
+
+        vm.prank(OWNER);
+        relay.updateAuthorizedSigner(newSigner);
+
+        assert(relay.authorizedSigner() == newSigner);
+    }
+
+    function testSignerRotationRejectsZeroAddress() public {
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
+
+        vm.expectRevert(ProofMeshRelay.InvalidAuthorizedSigner.selector);
+        vm.prank(OWNER);
+        relay.updateAuthorizedSigner(address(0));
+    }
+
+    function testOnlyOwnerCanRotateAuthorizedSigner() public {
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
+        bytes memory revertData = abi.encodeWithSignature("OwnableUnauthorizedAccount(address)", address(0xBAD));
+
+        vm.expectRevert(revertData);
+        vm.prank(address(0xBAD));
+        relay.updateAuthorizedSigner(vm.addr(SIGNER_PRIVATE_KEY));
+    }
+
+    function testRotatedAuthorizedSignerCanValidateResponses() public {
+        address newSigner = vm.addr(SIGNER_PRIVATE_KEY);
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
+
+        vm.prank(OWNER);
+        relay.updateAuthorizedSigner(newSigner);
+
+        bytes32 requestId = submitDefaultRequest(relay);
+        ProofMeshRelay.InferenceResponse memory response = defaultResponse(requestId, block.timestamp + 1);
+        bytes memory signature = signResponse(relay, response, SIGNER_PRIVATE_KEY);
+
+        assert(relay.verifyInferenceResponse(requestId, response, signature) == newSigner);
     }
 
     function testInferenceRequestStructCarriesRequestMetadata() public pure {

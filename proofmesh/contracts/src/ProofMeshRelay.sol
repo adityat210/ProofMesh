@@ -28,7 +28,7 @@ contract ProofMeshRelay is Ownable, EIP712 {
         uint256 deadline;
     }
 
-    address public immutable authorizedSigner;
+    address public authorizedSigner;
     mapping(bytes32 requestId => bool registered) public registeredRequests;
     mapping(bytes32 requestId => bool processed) public processedResponses;
     mapping(bytes32 requestId => bytes32 outputCommitment) public verifiedOutputCommitments;
@@ -41,6 +41,7 @@ contract ProofMeshRelay is Ownable, EIP712 {
     event InferenceVerified(
         bytes32 indexed requestId, bytes32 outputCommitment, bytes32 modelCommitment, address signer
     );
+    event AuthorizedSignerUpdated(address indexed previousSigner, address indexed newSigner);
 
     error InvalidAuthorizedSigner();
     error DuplicateRequest(bytes32 requestId);
@@ -62,6 +63,17 @@ contract ProofMeshRelay is Ownable, EIP712 {
         }
 
         authorizedSigner = authorizedSigner_;
+    }
+
+    function updateAuthorizedSigner(address newAuthorizedSigner) external onlyOwner {
+        if (newAuthorizedSigner == address(0)) {
+            revert InvalidAuthorizedSigner();
+        }
+
+        address previousSigner = authorizedSigner;
+        authorizedSigner = newAuthorizedSigner;
+
+        emit AuthorizedSignerUpdated(previousSigner, newAuthorizedSigner);
     }
 
     function hashInferenceResponse(InferenceResponse memory response) public pure returns (bytes32) {
