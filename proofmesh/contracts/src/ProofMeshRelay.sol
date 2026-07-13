@@ -31,6 +31,7 @@ contract ProofMeshRelay is Ownable, EIP712 {
     address public immutable authorizedSigner;
     mapping(bytes32 requestId => bool registered) public registeredRequests;
     mapping(bytes32 requestId => bool processed) public processedResponses;
+    mapping(address requester => uint256 nonce) public nextNonce;
 
     event InferenceRequested(
         bytes32 indexed requestId, address indexed requester, bytes32 inputCommitment, uint256 nonce

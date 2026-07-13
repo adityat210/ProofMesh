@@ -100,6 +100,12 @@ contract ProofMeshRelayTest {
         assert(!relay.processedResponses(bytes32(uint256(1))));
     }
 
+    function testRequesterNextNonceDefaultsToZero() public {
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
+
+        assert(relay.nextNonce(OWNER) == 0);
+    }
+
     function testInferenceResponseStructCarriesResponseMetadata() public pure {
         ProofMeshRelay.InferenceResponse memory response = ProofMeshRelay.InferenceResponse({
             requestId: bytes32(uint256(1)),
