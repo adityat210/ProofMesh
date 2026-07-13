@@ -106,6 +106,29 @@ contract ProofMeshRelayTest {
         assert(relay.nextNonce(OWNER) == 0);
     }
 
+    function testGenerateRequestIdMatchesCanonicalEncoding() public {
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
+        bytes32 inputCommitment = keccak256("input");
+        uint256 nonce = 7;
+
+        bytes32 expected = keccak256(abi.encode(OWNER, inputCommitment, nonce, block.chainid, address(relay)));
+
+        assert(relay.generateRequestId(OWNER, inputCommitment, nonce) == expected);
+    }
+
+    function testGenerateRequestIdChangesWhenInputsChange() public {
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
+        ProofMeshRelay otherRelay = new ProofMeshRelay(OWNER, ORACLE);
+        bytes32 inputCommitment = keccak256("input");
+        bytes32 baseRequestId = relay.generateRequestId(OWNER, inputCommitment, 7);
+
+        assert(relay.generateRequestId(OWNER, inputCommitment, 7) == baseRequestId);
+        assert(relay.generateRequestId(address(0xCAFE), inputCommitment, 7) != baseRequestId);
+        assert(relay.generateRequestId(OWNER, keccak256("other-input"), 7) != baseRequestId);
+        assert(relay.generateRequestId(OWNER, inputCommitment, 8) != baseRequestId);
+        assert(otherRelay.generateRequestId(OWNER, inputCommitment, 7) != baseRequestId);
+    }
+
     function testInferenceResponseStructCarriesResponseMetadata() public pure {
         ProofMeshRelay.InferenceResponse memory response = ProofMeshRelay.InferenceResponse({
             requestId: bytes32(uint256(1)),
