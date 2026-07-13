@@ -195,6 +195,17 @@ contract ProofMeshRelayTest {
         relay.submitInferenceRequest(keccak256("input"), 0, expiredDeadline);
     }
 
+    function testSubmitInferenceRequestAcceptsDeadlineAtCurrentTimestamp() public {
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
+        uint256 currentTimestamp = 100;
+        vm.warp(currentTimestamp);
+
+        vm.prank(OWNER);
+        bytes32 requestId = relay.submitInferenceRequest(keccak256("input"), 0, currentTimestamp);
+
+        assert(relay.registeredRequests(requestId));
+    }
+
     function testSubmitInferenceRequestRejectsZeroInputCommitment() public {
         ProofMeshRelay relay = new ProofMeshRelay(OWNER, ORACLE);
 
@@ -379,6 +390,20 @@ contract ProofMeshRelayTest {
             abi.encodeWithSelector(ProofMeshRelay.ExpiredResponseDeadline.selector, expiredDeadline, currentTimestamp)
         );
         relay.verifyInferenceResponse(requestId, response, signature);
+    }
+
+    function testVerifyInferenceResponseAcceptsDeadlineAtCurrentTimestamp() public {
+        address signer = vm.addr(SIGNER_PRIVATE_KEY);
+        ProofMeshRelay relay = new ProofMeshRelay(OWNER, signer);
+        bytes32 requestId = submitDefaultRequest(relay);
+        uint256 currentTimestamp = 200;
+        vm.warp(currentTimestamp);
+        ProofMeshRelay.InferenceResponse memory response = defaultResponse(requestId, currentTimestamp);
+        bytes memory signature = signResponse(relay, response, SIGNER_PRIVATE_KEY);
+
+        relay.verifyInferenceResponse(requestId, response, signature);
+
+        assert(relay.processedResponses(requestId));
     }
 
     function testVerifyInferenceResponseRejectsMismatchedRequestId() public {
