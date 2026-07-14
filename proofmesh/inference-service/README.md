@@ -14,3 +14,9 @@ python3 -m venv .venv
 python -m pip install -e ".[dev]"
 pytest
 ```
+
+Run the API locally:
+
+```sh
+uvicorn proofmesh_inference.main:app --reload
+```
